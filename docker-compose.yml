@@ -1,0 +1,73 @@
+# Produção: `docker compose up -d --build` (veja o README).
+# Configuração comum a migrate, web e worker: mesma imagem, mesmo .env.
+x-app: &app
+  build: .
+  image: promobot
+  env_file: .env
+  environment:
+    # Sobrepõe o DATABASE_URL do .env (que localmente aponta para o PGlite).
+    DATABASE_URL: postgres://promobot:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/promobot
+  init: true
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: promobot
+      POSTGRES_DB: promobot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Sem `ports`: o banco só é acessível pela rede interna do compose.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U promobot -d promobot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    <<: *app
+    command: ["node_modules/.bin/tsx", "src/db/migrate.ts"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: ["node_modules/.bin/next", "start"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["node_modules/.bin/tsx", "src/worker/index.ts"]
+    restart: unless-stopped
+    volumes:
+      - auth_whatsapp:/app/auth_whatsapp
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  caddy_data:
+  auth_whatsapp:

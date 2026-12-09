@@ -1,0 +1,14 @@
+.git
+.next
+.data
+.env
+.env.*
+!.env.example
+.superpowers
+node_modules
+auth_whatsapp
+backups
+coverage
+docs
+tests
+*.tsbuildinfo

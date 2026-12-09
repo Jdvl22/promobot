@@ -1,0 +1,5 @@
+# Scripts e arquivos lidos dentro do Linux precisam de LF, mesmo editados no Windows.
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf

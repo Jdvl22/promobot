@@ -1,0 +1,10 @@
+.superpowers/
+node_modules/
+.next/
+.env
+.data/
+auth_whatsapp/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+backups/
